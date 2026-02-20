@@ -11,12 +11,32 @@ export interface VerseResult {
   distance: number;
 }
 
+export interface SearchFilters {
+  testament?: string;
+  book?: string;
+}
+
 export async function searchVerses(
   query: string,
-  limit = 20
+  limit = 20,
+  filters?: SearchFilters
 ): Promise<VerseResult[]> {
   const embedding = await embedQuery(query);
   const vector = new Float32Array(embedding);
+
+  const conditions: string[] = [];
+  const params: unknown[] = [vector];
+
+  if (filters?.testament && (filters.testament === "OT" || filters.testament === "NT")) {
+    conditions.push("v.testament = ?");
+    params.push(filters.testament);
+  }
+  if (filters?.book) {
+    conditions.push("v.book = ?");
+    params.push(filters.book);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
   const results = db
     .prepare(
@@ -31,13 +51,52 @@ export async function searchVerses(
         vec_distance_cosine(e.embedding, ?) AS distance
       FROM verse_embeddings e
       JOIN verses v ON v.rowid = e.rowid
+      ${whereClause}
       ORDER BY distance
       LIMIT ?
     `
     )
-    .all(vector, limit) as VerseResult[];
+    .all(...params, limit) as VerseResult[];
 
   return results;
+}
+
+export interface BookInfo {
+  book: string;
+  testament: string;
+  book_order: number;
+}
+
+export function getAllBooks(): BookInfo[] {
+  return db
+    .prepare(
+      `SELECT DISTINCT book, testament, book_order
+       FROM verses
+       ORDER BY book_order`
+    )
+    .all() as BookInfo[];
+}
+
+export function getVerseCount(): number {
+  const row = db.prepare("SELECT COUNT(*) as count FROM verses").get() as { count: number };
+  return row.count;
+}
+
+export function getVerseByRowNumber(n: number) {
+  return db
+    .prepare(
+      `SELECT id, book, chapter, verse, text, testament
+       FROM verses
+       LIMIT 1 OFFSET ?`
+    )
+    .get(n) as {
+    id: number;
+    book: string;
+    chapter: number;
+    verse: number;
+    text: string;
+    testament: string;
+  } | undefined;
 }
 
 export function getVerseById(id: number) {

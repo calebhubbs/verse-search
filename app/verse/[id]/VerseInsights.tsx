@@ -18,6 +18,7 @@ interface Insights {
 interface VerseInsightsProps {
   verseId: number;
   similarVerses: VerseResult[];
+  journeyIds?: number[];
 }
 
 function toDisplayString(value: unknown): string {
@@ -51,7 +52,7 @@ function InsightSection({
       >
         {title}
         <span className="text-zinc-400 dark:text-zinc-500">
-          {open ? "−" : "+"}
+          {open ? "\u2212" : "+"}
         </span>
       </button>
       {open && (
@@ -63,7 +64,7 @@ function InsightSection({
   );
 }
 
-export function VerseInsights({ verseId, similarVerses }: VerseInsightsProps) {
+export function VerseInsights({ verseId, similarVerses, journeyIds = [] }: VerseInsightsProps) {
   const [insights, setInsights] = useState<Insights | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(true);
   const [insightsError, setInsightsError] = useState<string | null>(null);
@@ -101,11 +102,20 @@ export function VerseInsights({ verseId, similarVerses }: VerseInsightsProps) {
     };
   }, [verseId]);
 
+  function buildJourneyLink(targetId: number): string {
+    const nextJourney = [...journeyIds];
+    if (!nextJourney.includes(verseId)) {
+      nextJourney.push(verseId);
+    }
+    nextJourney.push(targetId);
+    return `/verse/${targetId}?journey=${nextJourney.join(",")}`;
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <section>
         <h2 className="mb-3 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-          Similar Verses
+          Keep Exploring
         </h2>
         {similarVerses.length === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
@@ -116,7 +126,7 @@ export function VerseInsights({ verseId, similarVerses }: VerseInsightsProps) {
             {similarVerses.map((r) => (
               <li key={r.id}>
                 <Link
-                  href={`/verse/${r.id}`}
+                  href={buildJourneyLink(r.id)}
                   className="block rounded-lg border border-zinc-200 px-4 py-2.5 text-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/50"
                 >
                   <div className="mb-0.5 flex items-baseline justify-between gap-2">
@@ -144,7 +154,7 @@ export function VerseInsights({ verseId, similarVerses }: VerseInsightsProps) {
 
         {insightsLoading && (
           <p className="rounded-lg border border-zinc-200 px-4 py-6 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-            Generating eastern perspective and study notes…
+            Generating eastern perspective and study notes\u2026
           </p>
         )}
 
