@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchVerses, type VerseResult } from "@/lib/search";
+import { searchVerses, type VerseResult, type SearchFilters } from "@/lib/search";
 
 function distanceToSimilarity(distance: number): number {
   return Math.max(0, 1 - distance / 2);
@@ -18,7 +18,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const results = await searchVerses(query, limit);
+    const filters: SearchFilters = {};
+    if (typeof body?.testament === "string" && body.testament) {
+      filters.testament = body.testament;
+    }
+    if (typeof body?.book === "string" && body.book) {
+      filters.book = body.book;
+    }
+
+    const results = await searchVerses(query, limit, filters);
 
     const resultsWithSimilarity = results.map((r: VerseResult) => ({
       ...r,
